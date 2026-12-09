@@ -505,7 +505,12 @@ create or replace function public.set_soda(p_token uuid, p_soda text)
 returns json language plpgsql volatile security definer set search_path = public as $$
 begin
   perform public._actor(coalesce((select name from guests where token = p_token),'') || ' (desde su ficha)');
-  if coalesce(p_soda,'') <> '' and not exists (select 1 from settings, jsonb_array_elements_text(sodas) x where id = 1 and x = p_soda) then
+  -- 'Otro: …' deja escribir uno que no está en la lista
+  p_soda := left(trim(coalesce(p_soda,'')), 60);
+  if p_soda ~* '^otro:' and char_length(trim(substr(p_soda, 6))) < 2 then
+    return json_build_object('error','Escribe qué refresco quieres.');
+  end if;
+  if p_soda <> '' and p_soda !~* '^otro:' and not exists (select 1 from settings, jsonb_array_elements_text(sodas) x where id = 1 and x = p_soda) then
     return json_build_object('error','Ese refresco no está en la lista.');
   end if;
   update guests set soda = coalesce(p_soda,'') where token = p_token;
