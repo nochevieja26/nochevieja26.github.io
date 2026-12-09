@@ -192,8 +192,22 @@ main{padding:0 0 60px}
 .lines li.tot{border:0;font-weight:800;font-size:17px}
 .lines small{color:var(--mute)}
 .callout{background:var(--card2);border-radius:16px;padding:16px 18px;margin-top:16px}
-.sodanudge{display:block;margin-top:16px;padding:12px 14px;border-radius:12px;border:2px dashed #ffc93a88;color:var(--gold);font-weight:700;text-decoration:none;text-align:center}
-.sodanudge:hover{background:#ffc93a14}
+.soda{margin-top:18px;padding:16px;border-radius:16px;background:#ffffff0d;border:1px solid #ffffff1f}
+.soda-h{display:grid;gap:2px;margin-bottom:12px}.soda-h b{font-size:17px}.soda-h span{font-size:14px;opacity:.75}
+.soda-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.sodat{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid #ffffff22;background:#ffffff0a;color:inherit;font:inherit;font-weight:600;font-size:15px;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.sodat:hover{border-color:#ffffff55}
+.sodat.on{border-color:var(--gold);background:#ffc93a1c}
+.sodat:focus-visible,.soda-done button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.soda-dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px #ffffff40}
+.soda-dot.plus{display:grid;place-items:center;background:transparent;box-shadow:inset 0 0 0 2px #ffffff66;font-weight:700;line-height:1}
+.soda-other .f{margin:12px 0 0}
+.soda-row{display:flex;gap:8px}.soda-row input{flex:1;min-width:0}
+.soda .msg{margin-top:8px}.soda .msg:empty{display:none}
+.soda-done{display:flex;align-items:center;gap:12px}
+.soda-done .soda-dot{width:30px;height:30px}
+.soda-done div{flex:1;display:grid}.soda-done small{font-size:13px;opacity:.7}.soda-done b{font-size:17px}
+@media(max-width:400px){.soda-grid{grid-template-columns:1fr 1fr}}
 .wajoin{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0f3a24;border:2px solid #25d366;border-radius:16px;padding:14px 16px;margin:0 0 20px;box-shadow:0 0 24px #25d36633}
 .wajoin>div{flex:1 1 200px;display:grid;gap:2px}
 .wajoin b{font-size:17px;color:#fff}.wajoin span{font-size:14px;color:#cfeedd}
@@ -664,6 +678,26 @@ async function downloadTicket(t,btn){const o=btn.textContent;btn.disabled=true;b
  catch(err){btn.textContent=o;btn.disabled=false;alert(err.message||'No se ha podido crear el PDF.')}}
 
 /* ================= vista: mi entrada ================= */
+/* ---- elección de refresco dentro de la entrada ---- */
+const SODA_COL=n=>{n=n.toLowerCase();return /zero/.test(n)?'#111':/coca/.test(n)?'#e5242f':/naranja/.test(n)?'#ff8a00':/lim[oó]n/.test(n)?'#f2d22e':/sprite|7up|seven/.test(n)?'#1fa855':/t[oó]nica/.test(n)?'#a9dcf2':/agua/.test(n)?'#6ec6ff':/igual/.test(n)?'linear-gradient(135deg,#e5242f,#ff8a00,#1fa855,#a9dcf2)':'#c9a9bd'};
+function mountSoda(el,tok,g,list){let editing=!g.soda;
+ const label=v=>v.replace(/^otro:\s*/i,''),isOther=v=>/^otro:/i.test(v||'');
+ const draw=(msg='',cls='')=>{const cur=g.soda||'';
+  el.innerHTML=!editing?`<div class="soda-done"><span class="soda-dot" style="--c:${isOther(cur)?'#c9a9bd':SODA_COL(cur)}"></span><div><small>Tu refresco</small><b>${esc(label(cur))}</b></div><button class="ghost" type="button" id="sodaEdit">Cambiar</button></div>${msg?`<p class="msg ${cls}" aria-live="polite">${esc(msg)}</p>`:''}`
+  :`<div class="soda-h"><b>🥤 ¿Qué refresco quieres?</b><span>Los ponemos nosotros. Dinos cuál para comprar lo justo.</span></div>
+   <div class="soda-grid" role="radiogroup" aria-label="Refresco">${list.map(x=>`<button type="button" role="radio" aria-checked="${cur===x}" class="sodat${cur===x?' on':''}" data-soda="${esc(x)}"><span class="soda-dot" style="--c:${SODA_COL(x)}"></span>${esc(x)}</button>`).join('')}
+    <button type="button" role="radio" aria-checked="${isOther(cur)}" class="sodat other${isOther(cur)?' on':''}" id="sodaOtherBtn"><span class="soda-dot plus" aria-hidden="true">+</span>Otro</button></div>
+   <form class="soda-other${isOther(cur)?'':' hidden'}" id="sodaOther" autocomplete="off"><label class="f">¿Cuál?<small>Si es una bebida energética, será la Energy de Mercadona.</small>
+    <div class="soda-row"><input type="text" id="sodaOtherTxt" maxlength="50" value="${isOther(cur)?esc(label(cur)):''}" placeholder="Por ejemplo, energética"><button class="btn sm" type="submit">Guardar</button></div></label></form>
+   <p class="msg ${cls}" id="sodaMsg" aria-live="polite">${esc(msg)}</p>`;
+  const ed=el.querySelector('#sodaEdit');if(ed)ed.addEventListener('click',()=>{editing=true;draw();el.querySelector('.sodat.on,.sodat')?.focus()});
+  el.querySelectorAll('[data-soda]').forEach(b=>b.addEventListener('click',()=>save(b.dataset.soda)));
+  const ob=el.querySelector('#sodaOtherBtn');if(ob)ob.addEventListener('click',()=>{el.querySelectorAll('.sodat').forEach(x=>{x.classList.toggle('on',x===ob);x.setAttribute('aria-checked',x===ob)});$('sodaOther').classList.remove('hidden');$('sodaOtherTxt').focus()});
+  const f=el.querySelector('#sodaOther');if(f)f.addEventListener('submit',e=>{e.preventDefault();const t=$('sodaOtherTxt').value.trim();if(t.length<2){$('sodaMsg').className='msg err';$('sodaMsg').textContent='Escribe qué refresco quieres.';$('sodaOtherTxt').focus();return}save('Otro: '+t)})};
+ const save=async nv=>{const m=$('sodaMsg');if(m){m.className='msg';m.textContent='Guardando…'}
+  try{const r=await rpc('set_soda',{p_token:tok,p_soda:nv});if(r&&r.error)throw new Error(r.error);g.soda=nv;editing=false;draw('¡Apuntado!','ok');el.querySelector('#sodaEdit')?.focus()}
+  catch(e){const m2=$('sodaMsg');if(m2){m2.className='msg err';m2.textContent=e.message||'No se ha podido guardar. Prueba otra vez.'}}};
+ draw()}
 async function viewMe(tok){
  const d=await rpc('me',{p_token:tok});
  if(!d){nav('');const v=layout('ticket');v.innerHTML=`<div class="ticket"><div class="stub"><h2 style="margin:0">Este enlace no funciona</h2><p>Puede que te hayan borrado de la lista o que el enlace esté mal copiado.</p></div><div class="body"><a class="btn wide" href="./#entrar">Entrar con mi teléfono</a></div></div>`;
@@ -691,17 +725,11 @@ async function viewMe(tok){
  const canPdf=ev.tickets_enabled&&(g.status==='si'||g.status==='quiza');
  const waBox=wa&&!out?`<div class="wajoin"><div><b>${isNew?'Último paso: entra al grupo de WhatsApp':'¿Ya estás en el grupo de WhatsApp?'}</b><span>Ahí avisamos de todo: cambios, pagos y lo que falta.</span></div>
    <a class="btn" id="wa-join" href="${esc(wa)}" target="_blank" rel="noopener">${ICON_WA_BIG}Entrar al grupo</a></div>`:'';
- const sodaNudge=!out&&(ev.sodas||[]).length&&!g.soda?`<a class="sodanudge" href="#h-soda">🥤 Ya que estás, elige tu refresco</a>`:'';
- v.innerHTML=`<div class="ticket"><div class="stub">${stub}</div><div class="body">${waBox}${body}${sodaNudge}${canPdf?`<button class="btn2 wide" type="button" id="pdf" style="margin-top:18px">Descargar mi entrada (PDF)</button>`:''}</div></div>`;
+ const sodaBox=!out&&(ev.sodas||[]).length?`<div class="soda" id="soda"></div>`:'';
+ v.innerHTML=`<div class="ticket"><div class="stub">${stub}</div><div class="body">${waBox}${body}${sodaBox}${canPdf?`<button class="btn2 wide" type="button" id="pdf" style="margin-top:18px">Descargar mi entrada (PDF)</button>`:''}</div></div>`;
  const comp=d.companions||[];
  const sodas=ev.sodas||[],isOther=/^otro:/i.test(g.soda||'');
  $('below').innerHTML=`<div class="narrow">
-  ${!out&&sodas.length?`<section class="card block" aria-labelledby="h-soda"><h2 id="h-soda">Tu refresco</h2>
-   <p class="sub">Los refrescos los ponemos nosotros. Dinos cuál quieres para comprar lo justo.</p>
-   <div class="seg" role="radiogroup" aria-labelledby="h-soda" id="sodaSeg">${sodas.map(x=>`<button type="button" role="radio" aria-checked="${g.soda===x}" data-soda="${esc(x)}" class="${g.soda===x?'on':''}">${esc(x)}</button>`).join('')}<button type="button" role="radio" aria-checked="${isOther}" id="sodaOtherBtn" class="${isOther?'on':''}">Otro</button></div>
-   <form class="sodaother${isOther?'':' hidden'}" id="sodaOther" autocomplete="off"><label class="f" style="margin:14px 0 0">¿Cuál quieres?<small>Si es una bebida energética, será la Energy de Mercadona.</small>
-    <div class="row" style="gap:8px;flex-wrap:nowrap"><input type="text" id="sodaOtherTxt" maxlength="50" value="${isOther?esc(g.soda.replace(/^otro:\s*/i,'')):''}" placeholder="Por ejemplo, energética" style="flex:1;min-width:0"><button class="btn sm" type="submit">Guardar</button></div></label></form>
-   <p class="msg" id="sodaMsg" aria-live="polite">${g.soda?'':'Todavía no has elegido.'}</p></section>`:''}
   ${!out?`<section class="card block"><h2>Que no se te olvide</h2><p class="sub" style="margin:0">Guárdalo en el calendario del móvil.</p>${calButtons(ev)}</section>`:''}
   ${!out&&!waiting&&ev.signups_open?`<section class="card block" aria-labelledby="h-inv"><h2 id="h-inv">Invita a tus amigos</h2>
    <p class="sub">Pásales tu enlace: quien se apunte desde él quedará apuntado de tu parte.${d.brought?` Ya has traído a ${d.brought}.`:''}</p>
@@ -735,15 +763,7 @@ async function viewMe(tok){
  const reload=async(msgId,text,openData)=>{history.replaceState(null,'','?t='+encodeURIComponent(tok));await viewMe(tok);if(openData)$('mydata').open=true;if(msgId&&$(msgId)){$(msgId).className='msg ok';$(msgId).textContent=text}};
  $('me-copynum')&&$('me-copynum').addEventListener('click',e=>copy(c.phone.replace(/\s/g,''),e.target));
  $('me-copyconcept')&&$('me-copyconcept').addEventListener('click',e=>copy(concept(g.name),e.target));
- if($('sodaSeg')){const msg=$('sodaMsg'),btns=()=>$('sodaSeg').querySelectorAll('button'),form=$('sodaOther');
-  const paint=v=>{const o=/^otro:/i.test(v);btns().forEach(x=>{const on=x.id==='sodaOtherBtn'?o:x.dataset.soda===v;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)})};
-  const save=async nv=>{const was=g.soda;paint(nv);msg.className='msg';msg.textContent='Guardando…';
-   try{const r=await rpc('set_soda',{p_token:tok,p_soda:nv});if(r&&r.error)throw new Error(r.error);g.soda=nv;msg.className='msg ok';
-    msg.textContent=nv?`Apuntado: ${nv.replace(/^otro:\s*/i,'')}.`:'Quitado. Elige otro cuando quieras.';document.querySelector('.sodanudge')?.remove()}
-   catch(e){paint(was);msg.className='msg err';msg.textContent=e.message||'No se ha podido guardar. Prueba otra vez.'}};
-  $('sodaSeg').querySelectorAll('[data-soda]').forEach(b=>b.addEventListener('click',()=>{form.classList.add('hidden');save(b.classList.contains('on')?'':b.dataset.soda)}));
-  $('sodaOtherBtn').addEventListener('click',()=>{form.classList.remove('hidden');$('sodaOtherTxt').focus()});
-  form.addEventListener('submit',e=>{e.preventDefault();const t=$('sodaOtherTxt').value.trim();if(t.length<2){msg.className='msg err';msg.textContent='Escribe qué refresco quieres.';$('sodaOtherTxt').focus();return}save('Otro: '+t)})}
+ if($('soda'))mountSoda($('soda'),tok,g,ev.sodas);
  $('claim')&&$('claim').addEventListener('click',async()=>{try{await rpc('claim_paid',{p_token:tok,p_on:true});await reload()}catch(err){alert(err.message)}});
  $('unclaim')&&$('unclaim').addEventListener('click',async()=>{try{await rpc('claim_paid',{p_token:tok,p_on:false});await reload()}catch(err){alert(err.message)}});
  $('me-copy').addEventListener('click',e=>copy(link,e.target));
