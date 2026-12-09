@@ -37,6 +37,7 @@ alter table public.settings add column if not exists signup_deadline date;    --
 alter table public.settings add column if not exists pay_deadline date;       -- último día para pagar
 alter table public.settings add column if not exists faq jsonb not null default '[]';  -- preguntas frecuentes [{q,a}]
 alter table public.settings add column if not exists tickets_enabled boolean not null default false;  -- botón «Descargar mi entrada (PDF)»
+alter table public.settings add column if not exists price_fixed numeric(8,2);  -- lo que paga cada uno, fijo (vacío = el calculado con los gastos)
 alter table public.settings add column if not exists price_hint text not null default '';  -- precio orientativo que se enseña en el inicio (vacío = el calculado)
 update public.settings set faq = '[
  {"q":"¿Qué tengo que traer?","a":"Solo tu bebida. El local, el hielo, los vasos, las chuches y la música los pagamos entre todos."},
@@ -242,16 +243,17 @@ returns json language sql stable security definer set search_path = public as $$
            count(*) filter (where status='si' and paid) paid
     from guests),
   d as (
-    select greatest(1, coalesce(s.people_override, g.si)) n, s.people_override, s.capacity
+    select greatest(1, coalesce(s.people_override, g.si)) n, s.people_override, s.capacity, s.price_fixed
     from settings s, g where s.id = 1)
   select json_build_object(
     'total', t.total, 'pending', t.pending, 'extra', t.extra,
     'people', d.n, 'by_confirmed', d.people_override is null,
-    'per_person', ceil(t.total / d.n * 100) / 100,
+    'per_person', coalesce(d.price_fixed, ceil(t.total / d.n * 100) / 100),
+    'calc_per_person', ceil(t.total / d.n * 100) / 100, 'fixed', d.price_fixed is not null,
     'extra_per_person', ceil(t.extra / d.n * 100) / 100,
     'si', g.si, 'quiza', g.quiza, 'espera', g.espera, 'paid', g.paid,
     'capacity', d.capacity, 'spots_left', case when d.capacity is null then null else greatest(d.capacity - g.si, 0) end,
-    'collected', round(g.paid * ceil(t.total / d.n * 100) / 100, 2))
+    'collected', round(g.paid * coalesce(d.price_fixed, ceil(t.total / d.n * 100) / 100), 2))
   from t, g, d;
 $$;
 
@@ -339,7 +341,7 @@ create or replace function public.public_info()
 returns json language sql stable security definer set search_path = public as $$
   select json_build_object(
     'event', public._event(),
-    'money', (select json_build_object('per_person', m->'per_person', 'si', m->'si', 'quiza', m->'quiza', 'espera', m->'espera', 'capacity', m->'capacity', 'spots_left', m->'spots_left') from (select public._money()::jsonb m) x),
+    'money', (select json_build_object('per_person', m->'per_person', 'fixed', m->'fixed', 'si', m->'si', 'quiza', m->'quiza', 'espera', m->'espera', 'capacity', m->'capacity', 'spots_left', m->'spots_left') from (select public._money()::jsonb m) x),
     'coming', '[]'::json);  -- los nombres de quién viene ya no se enseñan en público
 $$;
 
@@ -761,6 +763,7 @@ begin
     notes      = left(coalesce(p->>'notes', notes),400),
     admin_contact = left(coalesce(p->>'admin_contact', admin_contact),120),
     price_hint = left(trim(coalesce(p->>'price_hint', price_hint)),40),
+    price_fixed = case when p ? 'price_fixed' then nullif(replace(trim(p->>'price_fixed'),',','.'),'')::numeric(8,2) else price_fixed end,
     tickets_enabled = case when p ? 'tickets_enabled' then coalesce((p->>'tickets_enabled')::boolean, false) else tickets_enabled end,
     whatsapp_url  = case when p ? 'whatsapp_url' then split_part(trim(p->>'whatsapp_url'),'?',1) else whatsapp_url end,
     people_override = case when p ? 'people_override' then nullif(p->>'people_override','')::int else people_override end,
