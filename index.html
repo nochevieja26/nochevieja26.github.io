@@ -192,6 +192,8 @@ main{padding:0 0 60px}
 .lines li.tot{border:0;font-weight:800;font-size:17px}
 .lines small{color:var(--mute)}
 .callout{background:var(--card2);border-radius:16px;padding:16px 18px;margin-top:16px}
+.sodanudge{display:block;margin-top:16px;padding:12px 14px;border-radius:12px;border:2px dashed #ffc93a88;color:var(--gold);font-weight:700;text-decoration:none;text-align:center}
+.sodanudge:hover{background:#ffc93a14}
 .wajoin{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0f3a24;border:2px solid #25d366;border-radius:16px;padding:14px 16px;margin:0 0 20px;box-shadow:0 0 24px #25d36633}
 .wajoin>div{flex:1 1 200px;display:grid;gap:2px}
 .wajoin b{font-size:17px;color:#fff}.wajoin span{font-size:14px;color:#cfeedd}
@@ -689,9 +691,15 @@ async function viewMe(tok){
  const canPdf=ev.tickets_enabled&&(g.status==='si'||g.status==='quiza');
  const waBox=wa&&!out?`<div class="wajoin"><div><b>${isNew?'Último paso: entra al grupo de WhatsApp':'¿Ya estás en el grupo de WhatsApp?'}</b><span>Ahí avisamos de todo: cambios, pagos y lo que falta.</span></div>
    <a class="btn" id="wa-join" href="${esc(wa)}" target="_blank" rel="noopener">${ICON_WA_BIG}Entrar al grupo</a></div>`:'';
- v.innerHTML=`<div class="ticket"><div class="stub">${stub}</div><div class="body">${waBox}${body}${canPdf?`<button class="btn2 wide" type="button" id="pdf" style="margin-top:18px">Descargar mi entrada (PDF)</button>`:''}</div></div>`;
+ const sodaNudge=!out&&(ev.sodas||[]).length&&!g.soda?`<a class="sodanudge" href="#h-soda">🥤 Ya que estás, elige tu refresco</a>`:'';
+ v.innerHTML=`<div class="ticket"><div class="stub">${stub}</div><div class="body">${waBox}${body}${sodaNudge}${canPdf?`<button class="btn2 wide" type="button" id="pdf" style="margin-top:18px">Descargar mi entrada (PDF)</button>`:''}</div></div>`;
  const comp=d.companions||[];
+ const sodas=ev.sodas||[];
  $('below').innerHTML=`<div class="narrow">
+  ${!out&&sodas.length?`<section class="card block" aria-labelledby="h-soda"><h2 id="h-soda">Tu refresco</h2>
+   <p class="sub">Los refrescos los ponemos nosotros. Dinos cuál quieres para comprar lo justo.</p>
+   <div class="seg" role="radiogroup" aria-labelledby="h-soda" id="sodaSeg">${sodas.map(x=>`<button type="button" role="radio" aria-checked="${g.soda===x}" data-soda="${esc(x)}" class="${g.soda===x?'on':''}">${esc(x)}</button>`).join('')}</div>
+   <p class="msg" id="sodaMsg" aria-live="polite">${g.soda?'':'Todavía no has elegido.'}</p></section>`:''}
   ${!out?`<section class="card block"><h2>Que no se te olvide</h2><p class="sub" style="margin:0">Guárdalo en el calendario del móvil.</p>${calButtons(ev)}</section>`:''}
   ${!out&&!waiting&&ev.signups_open?`<section class="card block" aria-labelledby="h-inv"><h2 id="h-inv">Invita a tus amigos</h2>
    <p class="sub">Pásales tu enlace: quien se apunte desde él quedará apuntado de tu parte.${d.brought?` Ya has traído a ${d.brought}.`:''}</p>
@@ -725,6 +733,11 @@ async function viewMe(tok){
  const reload=async(msgId,text,openData)=>{history.replaceState(null,'','?t='+encodeURIComponent(tok));await viewMe(tok);if(openData)$('mydata').open=true;if(msgId&&$(msgId)){$(msgId).className='msg ok';$(msgId).textContent=text}};
  $('me-copynum')&&$('me-copynum').addEventListener('click',e=>copy(c.phone.replace(/\s/g,''),e.target));
  $('me-copyconcept')&&$('me-copyconcept').addEventListener('click',e=>copy(concept(g.name),e.target));
+ $('sodaSeg')&&$('sodaSeg').querySelectorAll('[data-soda]').forEach(b=>b.addEventListener('click',async()=>{const was=g.soda,nv=b.classList.contains('on')?'':b.dataset.soda,msg=$('sodaMsg');
+  const paint=v=>$('sodaSeg').querySelectorAll('[data-soda]').forEach(x=>{const on=x.dataset.soda===v;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});
+  paint(nv);msg.className='msg';msg.textContent='Guardando…';
+  try{const r=await rpc('set_soda',{p_token:tok,p_soda:nv});if(r&&r.error)throw new Error(r.error);g.soda=nv;msg.className='msg ok';msg.textContent=nv?`Apuntado: ${nv}.`:'Quitado. Elige otro cuando quieras.';document.querySelector('.sodanudge')?.remove()}
+  catch(e){paint(was);msg.className='msg err';msg.textContent=e.message||'No se ha podido guardar. Prueba otra vez.'}}));
  $('claim')&&$('claim').addEventListener('click',async()=>{try{await rpc('claim_paid',{p_token:tok,p_on:true});await reload()}catch(err){alert(err.message)}});
  $('unclaim')&&$('unclaim').addEventListener('click',async()=>{try{await rpc('claim_paid',{p_token:tok,p_on:false});await reload()}catch(err){alert(err.message)}});
  $('me-copy').addEventListener('click',e=>copy(link,e.target));
@@ -854,7 +867,7 @@ function paneGente(){const q=filter.toLowerCase(),pass=(g,skip)=>(!q||(g.name+' 
     ${sel('collector','Paga a',[['','Sin asignar'],...A.collectors.map(c=>[c.id,c.name+(c.active?'':' (inactivo)')])],g.collector_id||'')}
     ${sel('pay','Cómo',Object.entries(PAY),g.pay_method)}
    </div>
-   <div class="pfoot"><div class="pmeta">${isNew(g)?`<span class="tag new">Nuevo · ${agoTxt(g.created_at)}</span>`:GF.sort==='new'&&g.created_at?`<span class="tag">Se apuntó ${agoTxt(g.created_at)}</span>`:''}${g.brought?`<span class="tag">Ha traído a ${g.brought}</span>`:''}${g.claimed&&!g.paid?'<span class="tag gold">Dice que pagó</span>':''}${g.locked?'<span class="tag red">Bloqueado</span>':g.has_pin?'':'<span class="tag">Sin PIN</span>'}</div>
+   <div class="pfoot"><div class="pmeta">${g.soda?`<span class="tag">🥤 ${esc(g.soda)}</span>`:''}${isNew(g)?`<span class="tag new">Nuevo · ${agoTxt(g.created_at)}</span>`:GF.sort==='new'&&g.created_at?`<span class="tag">Se apuntó ${agoTxt(g.created_at)}</span>`:''}${g.brought?`<span class="tag">Ha traído a ${g.brought}</span>`:''}${g.claimed&&!g.paid?'<span class="tag gold">Dice que pagó</span>':''}${g.locked?'<span class="tag red">Bloqueado</span>':g.has_pin?'':'<span class="tag">Sin PIN</span>'}</div>
     <div class="acts">${g.status==='si'&&!g.paid&&g.phone?`<a class="chipbtn wa" href="${esc(waLink(g.phone,adminRemind(g)))}" target="_blank" rel="noopener" title="Abrir WhatsApp con el recordatorio de pago">${ICON_WA}Recordar</a>`:''}
     <button class="chipbtn" type="button" data-link="${esc(g.token)}" title="Copiar el enlace a su entrada">${ICON_LINK}<span>Enlace</span></button></div></div>
   </article>`).join('')||(A.guests.length?'<p class="msg">Nadie cumple estos filtros.</p>':'<p class="msg">Nadie todavía. Pasa la invitación o apunta a alguien abajo.</p>')}</div>
@@ -989,8 +1002,12 @@ function spendHtml(I){const cost=i=>i.spent!=null&&i.spent!==''&&num(i.spent)>0?
  return `<section class="card spend"><h2>Dónde se va el dinero</h2><p class="sub">${eur(tot)} sin contar los extras. Usa lo gastado de verdad cuando está puesto y, si no, lo previsto.</p>
   <div class="sp-cols"><div><h3>Por tipo</h3><ul class="sp">${cats.map(([c,v])=>bar(c,v)).join('')}</ul></div>
   <div><h3>Lo que más pesa</h3><ul class="sp">${top.map(r=>bar(r.n,r.v,r.real?'':'previsto')).join('')}${rest?bar(`Resto (${rows.length-8})`,rest):''}</ul></div></div></section>`}
+function sodaHtml(){const L=A.event.sodas||[];if(!L.length)return '';const G=A.guests.filter(g=>g.status==='si'),cnt={};G.forEach(g=>{if(g.soda)cnt[g.soda]=(cnt[g.soda]||0)+1});
+ const none=G.filter(g=>!g.soda).length,rows=Object.entries(cnt).sort((a,b)=>b[1]-a[1]),max=Math.max(1,...rows.map(r=>r[1]));
+ return `<section class="card spend"><h2>Refrescos pedidos</h2><p class="sub">Lo que ha elegido cada uno de los ${G.length} que vienen. ${none?`${none} aún no han elegido.`:'Ya han elegido todos.'}</p>
+  ${rows.length?`<ul class="sp" style="margin-top:14px">${rows.map(([k,v])=>`<li><div class="sp-h"><span>${esc(k)}</span><span><b>${v}</b> <em>${v===1?'persona':'personas'}</em></span></div><div class="sp-b"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></li>`).join('')}</ul>`:'<p class="msg">Nadie ha elegido todavía.</p>'}</section>`}
 function paneCompra(){const I=A.items,m=A.money;
- $('pane').innerHTML=`${scanHtml()}${spendHtml(I)}<section class="card"><div class="row" style="justify-content:space-between"><h2>Compra y gastos</h2>
+ $('pane').innerHTML=`${scanHtml()}${sodaHtml()}${spendHtml(I)}<section class="card"><div class="row" style="justify-content:space-between"><h2>Compra y gastos</h2>
    <div class="row" style="gap:8px"><button class="btn2 sm" type="button" id="selMode">${selItems?'Cancelar selección':'Seleccionar'}</button><label class="btn green sm" style="cursor:pointer">Escanear ticket<input type="file" id="scanFile" accept="image/*" hidden></label></div></div>
    ${selItems?`<div class="selbar"><label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="selAll"${I.length&&selItems.size===I.length?' checked':''}> Todas</label><span>${selItems.size} seleccionada${selItems.size===1?'':'s'}</span><button class="btn sm" type="button" id="selDel"${selItems.size?'':' disabled'}>Borrar seleccionadas</button></div>`:''}<p class="sub">«€/ud» es lo previsto y sirve para calcular lo que pone cada uno. Cuando compréis algo, apunta en «Gastado» lo que costó de verdad: así sale el bote disponible. Marca «Extra» para lo que solo se compra si sobra dinero.</p>
   <div class="scroll"><table class="stack items-t"><thead><tr><th>Qué</th><th>Tipo</th><th class="num">Cant.</th><th class="num">€/ud</th><th class="num">Previsto</th><th class="num">Gastado</th><th>Quién</th><th>Comprado</th><th>Extra</th><th></th></tr></thead><tbody>
@@ -1036,6 +1053,7 @@ function paneDatos(){const ev=A.event,fixed=ev.people_override!=null;
    <label class="f">Instrucciones de pago <small>Se añaden a lo que ve cada uno junto a su recaudador</small><textarea id="e-payhow" maxlength="200">${esc(ev.pay_how)}</textarea></label>
    <label class="f">Nota para todos<textarea id="e-notes" maxlength="400">${esc(ev.notes)}</textarea></label>
    <label class="f">Contacto de un gestor <small>Sale para quien no quiera dar su teléfono o haya olvidado el PIN, p. ej. «Juan · 600 000 000»</small><input type="text" id="e-contact" maxlength="120" value="${esc(ev.admin_contact)}"></label>
+   <label class="f">Refrescos para elegir <small>Separados por comas. Cada uno elige uno en su entrada; el recuento sale en Compra y gastos.</small><input type="text" id="e-sodas" maxlength="400" value="${esc((ev.sodas||[]).join(', '))}" placeholder="Coca-Cola, Fanta Naranja, Tónica…"></label>
    <label class="f">Enlace del grupo de WhatsApp <small>Solo lo ve quien ya se ha apuntado, en su ficha</small><input type="url" id="e-wa" maxlength="200" value="${esc(A.whatsapp_url)}" placeholder="https://chat.whatsapp.com/…"></label>
    <label class="row" style="font-weight:700;gap:10px;background:var(--card2);padding:12px 14px;border-radius:14px"><input type="checkbox" id="e-pdf"${ev.tickets_enabled?' checked':''}> Dejar que cada uno descargue su entrada en PDF</label>
    <fieldset style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><legend style="font-weight:600;padding:0 6px">Repartir el gasto</legend>
@@ -1050,7 +1068,7 @@ function paneDatos(){const ev=A.event,fixed=ev.people_override!=null;
    <label class="f">Repítelo<input type="password" id="p-new2" minlength="6" required autocomplete="new-password"></label><button class="btn2" type="submit">Cambiar PIN</button><p class="msg" id="pMsg"></p></form></section></div></div>`;
  $('sForm').addEventListener('submit',e=>{e.preventDefault();const f=document.querySelector('input[name=div]:checked').value==='fixed',cap=$('e-cap').value.trim();
   const fxv=$('e-fixed').value.trim();if(fxv&&!/^\d{1,4}([.,]\d{1,2})?$/.test(fxv)){const mm=$('aMsg');mm.className='msg err';mm.textContent='El precio fijo tiene que ser un número, por ejemplo 21 o 21,50.';$('e-fixed').focus();return}
-  act('admin_settings_save',{p:{price_fixed:$('e-fixed').value.trim(),event_name:$('e-name').value,start_time:$('e-start').value,end_time:$('e-end').value,place:$('e-place').value,addr:$('e-addr').value,pay_how:$('e-payhow').value,notes:$('e-notes').value,admin_contact:$('e-contact').value,price_hint:$('e-price').value,tickets_enabled:$('e-pdf').checked,whatsapp_url:$('e-wa').value,
+  act('admin_settings_save',{p:{price_fixed:$('e-fixed').value.trim(),event_name:$('e-name').value,start_time:$('e-start').value,end_time:$('e-end').value,place:$('e-place').value,addr:$('e-addr').value,pay_how:$('e-payhow').value,notes:$('e-notes').value,admin_contact:$('e-contact').value,price_hint:$('e-price').value,tickets_enabled:$('e-pdf').checked,whatsapp_url:$('e-wa').value,sodas:$('e-sodas').value.split(',').map(x=>x.trim()).filter(Boolean),
    signup_deadline:$('e-sdl').value,pay_deadline:$('e-pdl').value,capacity:cap?String(Math.max(1,Math.round(num(cap)))):'',people_override:f?String(Math.max(1,Math.round(num($('e-people').value))||1)):''}})});
  const fl=$('faqList');
  $('faqAdd').addEventListener('click',()=>{fl.insertAdjacentHTML('beforeend',`<div class="faqrow"><div class="stack-form" style="gap:6px"><input type="text" data-q maxlength="140" aria-label="Pregunta" placeholder="Pregunta"><textarea data-a maxlength="600" aria-label="Respuesta" placeholder="Respuesta"></textarea></div><button class="ghost" type="button" data-fdel aria-label="Quitar pregunta">Quitar</button></div>`);fl.lastElementChild.querySelector('input').focus()});
