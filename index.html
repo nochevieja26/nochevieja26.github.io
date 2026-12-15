@@ -683,9 +683,9 @@ async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.t
    :[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
   const payTxt=g=>g.paid?'Pagado':g.claimed?'Dice que pagó':'Pendiente';
   for(const [k,l] of ST){const L=G.filter(g=>g.status===k);if(!L.length)continue;y=pdfSection(doc,y,`${l}  ·  ${L.length}`);
-   y=pdfTable(doc,y,['#','Nombre','Teléfono','Pago','Cómo','Recaudador','Refresco','De parte de'],
-    L.map((g,i)=>[String(i+1),pdfTxt(g.name),pdfTxt(g.phone),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,'')),pdfTxt(byId(g.invited_by_id))]),
-    {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:38},2:{cellWidth:24},3:{cellWidth:22},4:{cellWidth:16}},
+   y=pdfTable(doc,y,['#','Nombre','Teléfono','Pago','Cómo','Recaudador','Refresco'],
+    L.map((g,i)=>[String(i+1),pdfTxt(g.name),pdfTxt(g.phone),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,''))]),
+    {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:44},2:{cellWidth:27},3:{cellWidth:25},4:{cellWidth:18}},
      didParseCell:d=>{if(d.section==='body'&&d.column.index===3){const v=d.cell.raw;d.cell.styles.textColor=v==='Pagado'?PDF_C.green:v==='Pendiente'?PDF_C.red:[176,120,0];d.cell.styles.fontStyle='bold'}}})}
   pdfFoot(doc,'Lista de personas · Nochevieja 2026 · Contiene teléfonos: no la compartas fuera de la organización');doc.save(fd?'nochevieja-2026-personas-filtrado.pdf':'nochevieja-2026-personas.pdf')}
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
