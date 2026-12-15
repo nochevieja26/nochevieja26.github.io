@@ -297,6 +297,11 @@ td input[type=text],td input[type=tel],td input[type=number],td select{min-heigh
 .gfil select.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 @media(max-width:700px){.gfil{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gacts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.closedtag{display:inline-block;vertical-align:middle;margin-left:10px;font:700 13px Figtree,sans-serif;padding:4px 10px;border-radius:999px;background:var(--red);color:#fff}
+.lockrow{gap:12px;align-items:flex-start;background:var(--card2);padding:12px 14px;border-radius:14px;border:2px solid transparent;cursor:pointer}
+.lockrow.on{border-color:var(--red);background:#e5242f1f}
+.lockrow input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none}
+.lockrow span{display:grid;gap:3px}.lockrow small{font-size:13px;opacity:.8;font-weight:400}
 .pdftel{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;white-space:nowrap}
 .pdftel input{width:18px;height:18px;accent-color:var(--gold);margin:0}
 .pdfbtn{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid #ffc93a88;background:#ffc93a14;color:var(--gold);cursor:pointer;white-space:nowrap}
@@ -587,7 +592,7 @@ async function viewHome(){nav('home');const v=layout('ticket');
  const contact=ev.admin_contact?`<b>${esc(ev.admin_contact)}</b>`:'un gestor';
  let pane=location.hash==='#entrar'?'in':'up';
  const draw=()=>{
-  const stubUp=!ev.signups_open?`<h2>Inscripciones cerradas</h2><p>El plazo terminó${ev.signup_deadline?' el '+fdate(ev.signup_deadline):''}. Si aún quieres venir, habla con ${contact}.</p>`
+  const stubUp=!ev.signups_open?`<h2>Inscripciones cerradas</h2><p>${ev.signups_closed?'Ya no se puede apuntar más gente.':`El plazo terminó${ev.signup_deadline?' el '+fdate(ev.signup_deadline):''}.`} Si aún quieres venir, habla con ${contact}.</p>`
    :tok?`<h2>Ya estás dentro</h2><p>Abajo puedes apuntar a otra persona desde este móvil.</p>`
    :`<p>${inviter?`Te invita ${esc(inviter)}. `:''}Un minuto y estás dentro.${ev.signup_deadline?` Hasta el ${fdate(ev.signup_deadline)}.`:''}${m.capacity!=null?(full?' Aforo completo: entrarás en lista de espera.':` Quedan ${m.spots_left} plazas.`):''}</p>`;
   v.innerHTML=`<div class="ticket" id="apuntarme">
@@ -698,6 +703,7 @@ async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.t
   pdfFoot(doc,'Lista de personas · Nochevieja 2026'+(tel?' · Contiene teléfonos: no la compartas fuera de la organización':''));doc.save(`nochevieja-2026-personas${fd?'-filtrado':''}${tel?'':'-sin-telefonos'}.pdf`)}
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
  finally{btn.disabled=false;btn.textContent=t}}
+document.addEventListener('change',e=>{if(e.target.id==='e-closed')e.target.closest('.lockrow').classList.toggle('on',e.target.checked)});
 document.addEventListener('click',e=>{const b=e.target.closest('#pdfShop,#pdfPeople');if(!b)return;b.id==='pdfShop'?exportShop(b):exportPeople(b)});
 function loadScript(src){return new Promise((ok,ko)=>{if(window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('No se ha podido cargar el generador de PDF. Prueba otra vez.'));document.head.appendChild(s)})}
 function ticketCode(tok){return String(tok||'').replace(/-/g,'').slice(0,6).toUpperCase()}
@@ -898,7 +904,7 @@ async function viewAdmin(){nav('admin');const v=layout('wide','Gestión de la fi
  paintInfo(A.event,A.money);renderAdmin()}
 function renderAdmin(){const v=$('below'),m=A.money,G=A.guests;
  const unpaid=G.filter(g=>g.status==='si'&&!g.paid).length,claimed=G.filter(g=>g.status==='si'&&!g.paid&&g.claimed).length,bote=m.collected-num(A.spent);
- v.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2>Panel</h2>
+ v.innerHTML=`<div class="row" style="justify-content:space-between;margin-bottom:16px"><h2>Panel${!A.event.signups_open?` <span class="closedtag">${A.event.signups_closed?'Inscripciones cerradas':'Plazo de inscripción terminado'}</span>`:''}</h2>
   <div class="row"><button class="btn" type="button" id="invite">Copiar invitación</button><button class="btn2" type="button" id="sum">Copiar resumen</button><button class="ghost" type="button" id="out">Salir</button></div></div>
  <div class="stats">
   <div class="stat"><small>Total previsto</small><span class="big">${eur(m.total)}</span></div>
@@ -1167,6 +1173,7 @@ function paneDatos(){const ev=A.event,fixed=ev.people_override!=null;
    <label class="f">Contacto de un gestor <small>Sale para quien no quiera dar su teléfono o haya olvidado el PIN, p. ej. «Juan · 600 000 000»</small><input type="text" id="e-contact" maxlength="120" value="${esc(ev.admin_contact)}"></label>
    <label class="f">Refrescos para elegir <small>Separados por comas. Cada uno elige uno en su entrada; el recuento sale en Compra y gastos.</small><input type="text" id="e-sodas" maxlength="400" value="${esc((ev.sodas||[]).join(', '))}" placeholder="Coca-Cola, Fanta Naranja, Tónica…"></label>
    <label class="f">Enlace del grupo de WhatsApp <small>Solo lo ve quien ya se ha apuntado, en su ficha</small><input type="url" id="e-wa" maxlength="200" value="${esc(A.whatsapp_url)}" placeholder="https://chat.whatsapp.com/…"></label>
+   <label class="row lockrow${ev.signups_closed?' on':''}"><input type="checkbox" id="e-closed"${ev.signups_closed?' checked':''}><span><b>Cerrar inscripciones</b><small>Nadie nuevo podrá apuntarse, ni con invitación ni como acompañante. Los apuntados siguen entrando y pagando, y vosotros podéis añadir a gente desde aquí.</small></span></label>
    <label class="row" style="font-weight:700;gap:10px;background:var(--card2);padding:12px 14px;border-radius:14px"><input type="checkbox" id="e-pdf"${ev.tickets_enabled?' checked':''}> Dejar que cada uno descargue su entrada en PDF</label>
    <fieldset style="border:1px solid var(--line);border-radius:12px;padding:12px 14px"><legend style="font-weight:600;padding:0 6px">Repartir el gasto</legend>
     <label class="row"><input type="radio" name="div" value="conf"${fixed?'':' checked'}> Entre los confirmados (${A.money.si})</label>
@@ -1180,7 +1187,7 @@ function paneDatos(){const ev=A.event,fixed=ev.people_override!=null;
    <label class="f">Repítelo<input type="password" id="p-new2" minlength="6" required autocomplete="new-password"></label><button class="btn2" type="submit">Cambiar PIN</button><p class="msg" id="pMsg"></p></form></section></div></div>`;
  $('sForm').addEventListener('submit',e=>{e.preventDefault();const f=document.querySelector('input[name=div]:checked').value==='fixed',cap=$('e-cap').value.trim();
   const fxv=$('e-fixed').value.trim();if(fxv&&!/^\d{1,4}([.,]\d{1,2})?$/.test(fxv)){const mm=$('aMsg');mm.className='msg err';mm.textContent='El precio fijo tiene que ser un número, por ejemplo 21 o 21,50.';$('e-fixed').focus();return}
-  act('admin_settings_save',{p:{price_fixed:$('e-fixed').value.trim(),event_name:$('e-name').value,start_time:$('e-start').value,end_time:$('e-end').value,place:$('e-place').value,addr:$('e-addr').value,pay_how:$('e-payhow').value,notes:$('e-notes').value,admin_contact:$('e-contact').value,price_hint:$('e-price').value,tickets_enabled:$('e-pdf').checked,whatsapp_url:$('e-wa').value,sodas:$('e-sodas').value.split(',').map(x=>x.trim()).filter(Boolean),
+  act('admin_settings_save',{p:{signups_closed:$('e-closed').checked,price_fixed:$('e-fixed').value.trim(),event_name:$('e-name').value,start_time:$('e-start').value,end_time:$('e-end').value,place:$('e-place').value,addr:$('e-addr').value,pay_how:$('e-payhow').value,notes:$('e-notes').value,admin_contact:$('e-contact').value,price_hint:$('e-price').value,tickets_enabled:$('e-pdf').checked,whatsapp_url:$('e-wa').value,sodas:$('e-sodas').value.split(',').map(x=>x.trim()).filter(Boolean),
    signup_deadline:$('e-sdl').value,pay_deadline:$('e-pdl').value,capacity:cap?String(Math.max(1,Math.round(num(cap)))):'',people_override:f?String(Math.max(1,Math.round(num($('e-people').value))||1)):''}})});
  const fl=$('faqList');
  $('faqAdd').addEventListener('click',()=>{fl.insertAdjacentHTML('beforeend',`<div class="faqrow"><div class="stack-form" style="gap:6px"><input type="text" data-q maxlength="140" aria-label="Pregunta" placeholder="Pregunta"><textarea data-a maxlength="600" aria-label="Respuesta" placeholder="Respuesta"></textarea></div><button class="ghost" type="button" data-fdel aria-label="Quitar pregunta">Quitar</button></div>`);fl.lastElementChild.querySelector('input').focus()});

@@ -36,6 +36,7 @@ alter table public.settings add column if not exists capacity int;            --
 alter table public.settings add column if not exists signup_deadline date;    -- último día para apuntarse (incluido)
 alter table public.settings add column if not exists pay_deadline date;       -- último día para pagar
 alter table public.settings add column if not exists faq jsonb not null default '[]';  -- preguntas frecuentes [{q,a}]
+alter table public.settings add column if not exists signups_closed boolean not null default false;  -- cerrar inscripciones a mano
 alter table public.settings add column if not exists tickets_enabled boolean not null default false;  -- botón «Descargar mi entrada (PDF)»
 alter table public.settings add column if not exists sodas jsonb not null default '["Coca-Cola","Coca-Cola Zero","Fanta Naranja","Fanta Limón","Sprite","Tónica","Me da igual"]';  -- refrescos a elegir
 alter table public.guests add column if not exists soda text not null default '';  -- refresco que quiere
@@ -220,7 +221,7 @@ returns date language sql stable as $$ select (now() at time zone 'Europe/Madrid
 
 create or replace function public._signups_open()
 returns boolean language sql stable security definer set search_path = public as $$
-  select signup_deadline is null or public._today() <= signup_deadline from settings where id = 1;
+  select not signups_closed and (signup_deadline is null or public._today() <= signup_deadline) from settings where id = 1;
 $$;
 
 -- ¿Queda sitio para un "sí" más? (p_except: no contar a esta persona)
@@ -265,7 +266,7 @@ returns json language sql stable security definer set search_path = public as $$
     'start_time',start_time,'end_time',end_time,'pay_how',pay_how,
     'notes',notes,'people_override',people_override,'has_pin',admin_pin_hash is not null,
     'admin_contact',admin_contact,'capacity',capacity,
-    'signup_deadline',signup_deadline,'pay_deadline',pay_deadline,'signups_open',public._signups_open(),
+    'signup_deadline',signup_deadline,'pay_deadline',pay_deadline,'signups_open',public._signups_open(),'signups_closed',signups_closed,
     'collectors',(select count(*) from collectors where active),'faq',faq,'sodas',sodas,'price_hint',price_hint,'tickets_enabled',tickets_enabled)
   from settings where id = 1;
 $$;
@@ -526,6 +527,7 @@ begin
   perform public._actor(coalesce((select name from guests where token = p_token),'') || ' (le apunta como acompañante)');
   select * into g from guests where token = p_token;
   if g.id is null then raise exception 'Enlace no válido'; end if;
+  if not public._signups_open() then raise exception 'Las inscripciones están cerradas. Habla con un gestor.'; end if;
   if (select count(*) from guests where invited_by = g.id) >= 3 then raise exception 'Máximo 3 acompañantes por persona'; end if;
   pin := lpad(floor(random() * 10000)::int::text, 4, '0');
   t := public._new_guest(p_name, p_phone, 'si', 'bizum', pin, g.id);
@@ -785,6 +787,7 @@ begin
     admin_contact = left(coalesce(p->>'admin_contact', admin_contact),120),
     price_hint = left(trim(coalesce(p->>'price_hint', price_hint)),40),
     price_fixed = case when p ? 'price_fixed' then nullif(replace(trim(p->>'price_fixed'),',','.'),'')::numeric(8,2) else price_fixed end,
+    signups_closed = case when p ? 'signups_closed' then coalesce((p->>'signups_closed')::boolean, false) else signups_closed end,
     tickets_enabled = case when p ? 'tickets_enabled' then coalesce((p->>'tickets_enabled')::boolean, false) else tickets_enabled end,
     whatsapp_url  = case when p ? 'whatsapp_url' then split_part(trim(p->>'whatsapp_url'),'?',1) else whatsapp_url end,
     people_override = case when p ? 'people_override' then nullif(p->>'people_override','')::int else people_override end,
