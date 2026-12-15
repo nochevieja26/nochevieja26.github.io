@@ -39,6 +39,7 @@ alter table public.settings add column if not exists faq jsonb not null default 
 alter table public.settings add column if not exists signups_closed boolean not null default false;  -- cerrar inscripciones a mano
 alter table public.settings add column if not exists tickets_enabled boolean not null default false;  -- botón «Descargar mi entrada (PDF)»
 alter table public.settings add column if not exists sodas jsonb not null default '["Coca-Cola","Coca-Cola Zero","Fanta Naranja","Fanta Limón","Sprite","Tónica","Me da igual"]';  -- refrescos a elegir
+alter table public.guests add column if not exists note text not null default '';  -- nota privada de gestión
 alter table public.guests add column if not exists soda text not null default '';  -- refresco que quiere
 alter table public.settings add column if not exists price_fixed numeric(8,2);  -- lo que paga cada uno, fijo (vacío = el calculado con los gastos)
 alter table public.settings add column if not exists price_hint text not null default '';  -- precio orientativo que se enseña en el inicio (vacío = el calculado)
@@ -626,7 +627,7 @@ begin
        from collectors c left join guests g on g.collector_id = c.id
        group by c.id) x), '[]'::json),
     'guests', coalesce((select json_agg(json_build_object('id',g.id,'token',g.token,'name',g.name,'phone',g.phone,'status',g.status,
-        'paid',g.paid,'pay_method',g.pay_method,'soda',g.soda,'collector_id',g.collector_id,'has_pin',g.pin_hash is not null,
+        'paid',g.paid,'pay_method',g.pay_method,'soda',g.soda,'note',g.note,'collector_id',g.collector_id,'has_pin',g.pin_hash is not null,
         'locked',g.login_fails_total >= 15,'claimed',g.paid_claim_at is not null,
         'invited_by',(select i.name from guests i where i.id = g.invited_by),'invited_by_id',g.invited_by,
         'brought',(select count(*) from guests b where b.invited_by = g.id and b.status <> 'no'),'created_at',g.created_at) order by g.name) from guests g), '[]'::json),
@@ -661,6 +662,17 @@ begin
   end if;
   perform public._assign_missing();
   return json_build_object('id', r);
+end $$;
+
+-- Nota privada de gestión sobre una persona (no la ve nadie más)
+create or replace function public.admin_guest_note(p_pin text, p_id uuid, p_note text)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare e text := public._pin_error(p_pin);
+begin
+  if e is not null then return json_build_object('error', e); end if;
+  update guests set note = left(trim(coalesce(p_note,'')), 500) where id = p_id;
+  if not found then return json_build_object('error','Esa persona ya no está en la lista.'); end if;
+  return json_build_object('ok', true);
 end $$;
 
 create or replace function public.admin_guest_delete(p_pin text, p_id uuid)
@@ -814,7 +826,7 @@ grant execute on function
   public.claim_paid(uuid,boolean), public.set_soda(uuid,text), public.add_companion(uuid,text,text),
   public.collector_view(uuid), public.collector_mark(uuid,uuid,boolean),
   public.admin_setup_pin(text), public.admin_change_pin(text,text), public.admin_state(text),
-  public.admin_guest_save(text,uuid,text,text,text,text,boolean,text,uuid,uuid), public.admin_guest_delete(text,uuid),
+  public.admin_guest_save(text,uuid,text,text,text,text,boolean,text,uuid,uuid), public.admin_guest_note(text,uuid,text), public.admin_guest_delete(text,uuid),
   public.admin_collector_save(text,uuid,text,text,boolean), public.admin_collector_delete(text,uuid),
   public.admin_collectors_reshuffle(text),
   public.admin_item_save(text,uuid,text,text,numeric,numeric,text,boolean,boolean,numeric), public.admin_item_delete(text,uuid), public.admin_items_delete(text,jsonb),
