@@ -672,17 +672,18 @@ async function exportShop(btn){btn.disabled=true;const t=btn.textContent;btn.tex
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
  finally{btn.disabled=false;btn.textContent=t}}
 async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';
- try{const doc=await pdfKit(),G=[...A.guests].sort((a,b)=>a.name.localeCompare(b.name,'es')),col=id=>(A.collectors.find(c=>c.id===id)||{}).name||'',byId=id=>(A.guests.find(o=>o.id===id)||{}).name||'';
+ try{const doc=await pdfKit(),fd=gfDesc(),G=[...guestsShown()].sort((a,b)=>GF.sort==='new'?String(b.created_at||'').localeCompare(String(a.created_at||'')):a.name.localeCompare(b.name,'es')),col=id=>(A.collectors.find(c=>c.id===id)||{}).name||'',byId=id=>(A.guests.find(o=>o.id===id)||{}).name||'';
   const ST=[['si','Vienen'],['quiza','Quizá'],['espera','En lista de espera'],['no','No vienen']],c=k=>G.filter(g=>g.status===k).length,si=G.filter(g=>g.status==='si');
-  let y=pdfHead(doc,'Lista de personas',`${G.length} apuntados en total`);
-  y=pdfStats(doc,y,[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
+  let y=pdfHead(doc,'Lista de personas',fd?`${G.length} de ${A.guests.length}  ·  Filtro: ${pdfTxt(fd)}`:`${G.length} apuntados en total`);
+  y=pdfStats(doc,y,fd?[['En esta lista',G.length],['Vienen',c('si')],['Pagados',G.filter(g=>g.paid).length],['Pendientes de pago',G.filter(g=>!g.paid).length]]
+   :[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
   const payTxt=g=>g.paid?'Pagado':g.claimed?'Dice que pagó':'Pendiente';
   for(const [k,l] of ST){const L=G.filter(g=>g.status===k);if(!L.length)continue;y=pdfSection(doc,y,`${l}  ·  ${L.length}`);
    y=pdfTable(doc,y,['#','Nombre','Teléfono','Pago','Cómo','Recaudador','Refresco','De parte de'],
     L.map((g,i)=>[String(i+1),pdfTxt(g.name),pdfTxt(g.phone),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,'')),pdfTxt(byId(g.invited_by_id))]),
     {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:38},2:{cellWidth:24},3:{cellWidth:22},4:{cellWidth:16}},
      didParseCell:d=>{if(d.section==='body'&&d.column.index===3){const v=d.cell.raw;d.cell.styles.textColor=v==='Pagado'?PDF_C.green:v==='Pendiente'?PDF_C.red:[176,120,0];d.cell.styles.fontStyle='bold'}}})}
-  pdfFoot(doc,'Lista de personas · Nochevieja 2026 · Contiene teléfonos: no la compartas fuera de la organización');doc.save('nochevieja-2026-personas.pdf')}
+  pdfFoot(doc,'Lista de personas · Nochevieja 2026 · Contiene teléfonos: no la compartas fuera de la organización');doc.save(fd?'nochevieja-2026-personas-filtrado.pdf':'nochevieja-2026-personas.pdf')}
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
  finally{btn.disabled=false;btn.textContent=t}}
 document.addEventListener('click',e=>{const b=e.target.closest('#pdfShop,#pdfPeople');if(!b)return;b.id==='pdfShop'?exportShop(b):exportPeople(b)});
@@ -934,6 +935,8 @@ const GF_GROUPS=[['sort','Orden',[['az','A–Z'],['new','Recientes primero']]],
 const gfTest={st:(g,v)=>g.status===v,pay:(g,v)=>v==='ok'?g.paid:v==='dice'?!g.paid&&g.claimed:!g.paid,m:(g,v)=>g.pay_method===v};
 const isNew=g=>g.created_at&&Date.now()-new Date(g.created_at).getTime()<48*3600e3;
 const agoTxt=d=>{const h=Math.floor((Date.now()-new Date(d).getTime())/3600e3);return h<1?'hace un rato':h<24?`hace ${h} h`:`hace ${Math.floor(h/24)} d`};
+function gfDesc(){const parts=GF_GROUPS.filter(([k])=>k!=='sort'&&GF[k]).map(([k,l,o])=>`${l}: ${o.find(x=>x[0]===GF[k])[1]}`);if(filter)parts.push(`Búsqueda: "${filter}"`);return parts.join('  ·  ')}
+function guestsShown(){const q=filter.toLowerCase();return A.guests.filter(g=>(!q||(g.name+' '+g.phone).toLowerCase().includes(q))&&['st','pay','m'].every(k=>!GF[k]||gfTest[k](g,GF[k])))}
 function paneGente(){const q=filter.toLowerCase(),pass=(g,skip)=>(!q||(g.name+' '+g.phone).toLowerCase().includes(q))&&['st','pay','m'].every(k=>k===skip||!GF[k]||gfTest[k](g,GF[k]));
  const G=A.guests.filter(g=>pass(g)).sort((a,b)=>GF.sort==='new'?String(b.created_at||'').localeCompare(String(a.created_at||'')):0);
  const active=['st','pay','m'].some(k=>GF[k])||q;
