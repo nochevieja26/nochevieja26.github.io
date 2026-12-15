@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nochevieja 2026">
 <meta property="og:title" content="Nochevieja 2026 · Apúntate">
-<meta property="og:description" content="El 31 de diciembre, fin de año con los amigos. Apúntate en un minuto y mira lo que te toca poner.">
+<meta property="og:description" content="Nochevieja 2026, fin de año con los amigos. Apúntate en un minuto y mira lo que te toca poner.">
 <meta property="og:url" content="https://nochevieja26.github.io/">
 <meta property="og:image" content="https://nochevieja26.github.io/og.jpg">
 <meta property="og:image:type" content="image/jpeg">
@@ -406,7 +406,7 @@ td input[type=text],td input[type=tel],td input[type=number],td select{min-heigh
     </div>
     <div class="hero">
       <h1 id="title">Nochevieja <span>2026</span></h1>
-      <p class="when" id="when">31 de diciembre, a las <span id="i-time">22:00</span></p>
+      <p class="when" id="when"><span id="i-day">31 de diciembre</span>, <span id="i-alas">a las</span> <span id="i-time">22:00</span></p>
       <div class="count" aria-label="Cuenta atrás hasta las campanadas">
         <div><b id="cd-d">--</b><span>días</span></div><div><b id="cd-h">--</b><span>horas</span></div>
         <div><b id="cd-m">--</b><span>min</span></div><div><b id="cd-s">--</b><span>seg</span></div>
@@ -523,7 +523,7 @@ const WA_RE=/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/;
 function paintInfo(ev,money){const name=ev.event_name||'Nochevieja 2026',parts=name.trim().split(/\s+/);
  $('title').innerHTML=parts.length>1?`${esc(parts.slice(0,-1).join(' '))} <span>${esc(parts.at(-1))}</span>`:esc(name);
  $('brand').textContent=name;document.title=name;
- $('i-time').textContent=ev.start_time||'22:00';$('i-place').textContent=ev.place||'Por confirmar';$('i-addr').textContent=ev.addr||'';
+ $('i-time').textContent=ev.start_time||'22:00';$('i-day').textContent=dayLong(ev.start_time);$('i-alas').textContent=aLas(ev.start_time);$('i-place').textContent=ev.place||'Por confirmar';$('i-addr').textContent=ev.addr||'';
  $('i-map').innerHTML=ev.addr?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.addr)}" target="_blank" rel="noopener">Cómo llegar</a>`:'';
  $('i-end').textContent=ev.end_time?'Las '+ev.end_time:'Que aguante el cuerpo';
  const fx=money&&money.fixed,pp=(fx?'':ev.price_hint)||(money&&money.per_person?eur(money.per_person):'');
@@ -561,8 +561,13 @@ function shoppingHtml(items,money){const main=items.filter(i=>!i.opt),ex=items.f
 function confirm2(btn,label,fn){if(btn.dataset.sure){fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent=label;btn.style.color='var(--red2)';
  setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=o;btn.style.color=''}},3000)}
 const hhmm=t=>/^\d{1,2}:\d{2}$/.test(String(t||'').trim())?String(t).trim().padStart(5,'0'):null;
+/* La fiesta empieza tras las campanadas: una hora de madrugada ya es 1 de enero */
+const isNY=t=>{const h=parseInt(String(t||'').split(':')[0],10);return !isNaN(h)&&h<12};
+const aLas=t=>/^0?1:/.test(String(t||''))?'a la':'a las';
+const dayLong=t=>isNY(t)?'Noche del 31 de diciembre al 1 de enero':'31 de diciembre';
+const dayShort=t=>isNY(t)?'1 de enero de 2027':'31 dic 2026';
 function calTimes(ev){const s=hhmm(ev.start_time)||'22:00';let e=hhmm(ev.end_time);
- const sd='20261231',ed=e&&e>s?'20261231':'20270101';if(!e)e='06:00';
+ const ny=isNY(s),sd=ny?'20270101':'20261231',ed=ny||!(e&&e>s)?'20270101':'20261231';if(!e)e='06:00';
  return{s:sd+'T'+s.replace(':','')+'00',e:ed+'T'+e.replace(':','')+'00'}}
 function calButtons(ev){const t=calTimes(ev),title=ev.event_name||'Nochevieja 2026',loc=[ev.place,ev.addr].filter(Boolean).join(', ');
  const g=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${t.s}/${t.e}&ctz=Europe/Madrid&location=${encodeURIComponent(loc)}&details=${encodeURIComponent(base)}`;
@@ -658,7 +663,7 @@ const pdfEur=v=>eur(v).replace(/[\u00a0\u202f]/g,' ');
 async function exportShop(btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';
  try{const doc=await pdfKit(),m=A.money,I=A.items,cost=i=>num(i.q)*num(i.p),sp=i=>i.spent!=null&&i.spent!==''?num(i.spent):null;
   const main=I.filter(i=>!i.opt),extra=I.filter(i=>i.opt),spent=I.reduce((a,i)=>a+(sp(i)||0),0);
-  let y=pdfHead(doc,'Lista de la compra',`${pdfTxt(A.event.place||'')}${A.event.place?'  ·  ':''}31 de diciembre`);
+  let y=pdfHead(doc,'Lista de la compra',`${pdfTxt(A.event.place||'')}${A.event.place?'  ·  ':''}${dayLong(A.event.start_time)}`);
   y=pdfStats(doc,y,[['Cada uno pone',pdfEur(m.per_person)],['Total previsto',pdfEur(m.total)],['Gastado',pdfEur(spent)],['Pendientes',`${main.filter(i=>!i.done).length} de ${main.length}`]]);
   const cats=[...new Set(main.map(i=>i.cat||'Otros'))];
   const row=i=>['',pdfTxt(i.name),pdfTxt(i.q),pdfEur(num(i.p)),pdfEur(cost(i)),sp(i)!=null?pdfEur(sp(i)):'',pdfTxt(i.who||'')];
@@ -725,7 +730,7 @@ async function drawTicket(t){
  x.fillStyle='#cfaabd';x.font=F(600,30);x.fillText('Entrada a nombre de',L,395);
  x.fillStyle='#fff7ea';const np=fit(t.name,700,66,S-L-80);x.font=U(700,np);x.fillText(t.name,L,465);
  // datos
- const cols=[['Fecha','31 dic 2026'],['Hora',t.time||'22:00'],['Lugar',t.place||'Por confirmar']];
+ const cols=[['Fecha',dayShort(t.time)],['Hora',t.time||'22:00'],['Lugar',t.place||'Por confirmar']];
  let cx=L;cols.forEach(([k,v],i)=>{x.fillStyle='#cfaabd';x.font=F(600,26);x.fillText(k,cx,568);x.fillStyle='#fff7ea';const max=i===2?S-cx-70:300;const p=fit(v,700,40,max);x.font=U(700,p);x.fillText(v,cx,618);cx+=i===0?330:250});
  if(t.addr){x.fillStyle='#cfaabd';x.font=F(600,26);let a=t.addr;while(x.measureText(a).width>S-L-70&&a.length>4)a=a.slice(0,-2);x.fillText(a===t.addr?a:a+'…',L,680)}
  // parte troquelada
@@ -907,7 +912,7 @@ function renderAdmin(){const v=$('below'),m=A.money,G=A.guests;
  <div id="pane"></div><p class="msg" id="aMsg" aria-live="polite"></p>`;
  v.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;sess.set('nv_tab',tab);renderAdmin()});
  $('out').addEventListener('click',()=>{sess.del('nv_pin');viewAdmin()});
- $('invite').addEventListener('click',e=>copy(`🎆 ${A.event.event_name||'Nochevieja 2026'} 🎆\n31 de diciembre${A.event.place?' en '+A.event.place:''}${A.event.start_time?' a las '+A.event.start_time:''}.\n${A.event.signup_deadline?`Apúntate antes del ${fdate(A.event.signup_deadline)}`:'Apúntate'} y mira lo que te toca poner:\n${base}`,e.target));
+ $('invite').addEventListener('click',e=>copy(`🎆 ${A.event.event_name||'Nochevieja 2026'} 🎆\n${dayLong(A.event.start_time)}${A.event.place?' en '+A.event.place:''}${A.event.start_time?' '+aLas(A.event.start_time)+' '+A.event.start_time:''}.\n${A.event.signup_deadline?`Apúntate antes del ${fdate(A.event.signup_deadline)}`:'Apúntate'} y mira lo que te toca poner:\n${base}`,e.target));
  $('sum').addEventListener('click',e=>copy(summary(),e.target));
  ({gente:paneGente,recaudadores:paneCol,compra:paneCompra,datos:paneDatos,historial:paneLog}[tab]||paneGente)()}
 let logQ='';
@@ -923,7 +928,7 @@ function paneLog(){const L=(A.log||[]).filter(l=>!logQ||(l.guest+' '+l.who+' '+l
    ||`<li class="msg">${A.log&&A.log.length?'Nada coincide con la búsqueda.':'Todavía no hay cambios registrados. A partir de ahora se irán apuntando aquí.'}</li>`}</ol></section>`;
  $('lq').addEventListener('input',e=>{logQ=e.target.value;const p=e.target.selectionStart;paneLog();const q=$('lq');q.focus();q.setSelectionRange(p,p)})}
 function summary(){const m=A.money,ev=A.event;
- return [`🎆 ${ev.event_name||'Nochevieja 2026'} 🎆`,`📍 ${ev.place||'Local por confirmar'}${ev.addr?' · '+ev.addr:''}`,`🕙 31 dic a las ${ev.start_time||'22:00'}`,ev.notes?'ℹ️ '+ev.notes:'','',
+ return [`🎆 ${ev.event_name||'Nochevieja 2026'} 🎆`,`📍 ${ev.place||'Local por confirmar'}${ev.addr?' · '+ev.addr:''}`,`🕙 ${isNY(ev.start_time)?'1 de enero (tras las campanadas)':'31 dic'} ${aLas(ev.start_time)} ${ev.start_time||'22:00'}`,ev.notes?'ℹ️ '+ev.notes:'','',
   `Cada uno pone ${eur(m.per_person)} (lo veis en vuestra entrada)`,`Confirmados: ${m.si}${m.quiza?' (+'+m.quiza+' en duda)':''}${m.espera?' · '+m.espera+' en espera':''} · Han pagado: ${m.paid}`,
   ev.pay_deadline?`💸 Pagar antes del ${fdate(ev.pay_deadline)} a vuestro recaudador (lo veis en vuestra ficha)`:'💸 Cada uno paga a su recaudador (lo veis en vuestra ficha)','',`Apúntate o entra en tu ficha: ${base}`].filter((l,i,a)=>!(l===''&&a[i-1]==='')).join('\n')}
 async function act(fn,args){const msg=$('aMsg');msg.className='msg';msg.textContent='Guardando…';
