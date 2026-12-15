@@ -624,6 +624,68 @@ async function viewHome(){nav('home');const v=layout('ticket');
 }
 
 /* ================= entrada en PDF ================= */
+/* ================= exportar PDF (gestión) ================= */
+function loadJs(src,ready){return new Promise((ok,ko)=>{if(ready())return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('No se ha podido cargar el generador de PDF. Prueba otra vez.'));document.head.appendChild(s)})}
+async function pdfKit(){await loadJs('https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js',()=>window.jspdf);
+ await loadJs('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js',()=>window.jspdf&&window.jspdf.jsPDF.API.autoTable);return new window.jspdf.jsPDF({unit:'mm',format:'a4'})}
+const PDF_C={wine:[43,11,36],red:[229,36,47],gold:[255,201,58],ink:[40,20,34],mute:[120,96,112],rowA:[252,244,247],line:[236,214,224],green:[64,140,30]};
+const pdfTxt=t=>String(t??'').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,'').replace(/[–—]/g,'-').trim();
+function pdfHead(doc,title,sub){const W=doc.internal.pageSize.getWidth(),ev=A.event;
+ doc.setFillColor(...PDF_C.wine);doc.rect(0,0,W,36,'F');doc.setFillColor(...PDF_C.red);doc.rect(0,36,W,2.2,'F');
+ doc.setTextColor(...PDF_C.gold);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(pdfTxt(ev.event_name||'Nochevieja 2026').toUpperCase(),14,13);
+ doc.setTextColor(255,255,255);doc.setFontSize(22);doc.text(title,14,25);
+ doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(240,220,230);doc.text(pdfTxt(sub),14,31.5);
+ const now=new Date().toLocaleString('es-ES',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'});
+ doc.text('Generado el '+now,W-14,31.5,{align:'right'});return 46}
+function pdfStats(doc,y,stats){const W=doc.internal.pageSize.getWidth(),gap=4,w=(W-28-gap*(stats.length-1))/stats.length;
+ stats.forEach(([l,v],i)=>{const x=14+i*(w+gap);doc.setFillColor(...(i===0?PDF_C.gold:PDF_C.rowA));doc.roundedRect(x,y,w,18,2.5,2.5,'F');
+  doc.setTextColor(...PDF_C.mute);doc.setFontSize(8);doc.setFont('helvetica','normal');doc.text(l,x+4,y+6.5);
+  doc.setTextColor(...PDF_C.ink);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(String(v),x+4,y+14.5)});return y+26}
+function pdfSection(doc,y,t){if(y>262){doc.addPage();y=20}doc.setTextColor(...PDF_C.wine);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(t,14,y);
+ doc.setDrawColor(...PDF_C.red);doc.setLineWidth(.6);doc.line(14,y+2,30,y+2);return y+6}
+function pdfTable(doc,y,head,body,opts={}){doc.autoTable({startY:y,head:[head],body,theme:'plain',margin:{left:14,right:14,top:18,bottom:16},
+  styles:{font:'helvetica',fontSize:9,textColor:PDF_C.ink,cellPadding:{top:2.4,bottom:2.4,left:2.5,right:2.5},lineColor:PDF_C.line,lineWidth:{bottom:.2},valign:'middle'},
+  headStyles:{fillColor:PDF_C.red,textColor:[255,255,255],fontStyle:'bold',fontSize:8.5},alternateRowStyles:{fillColor:PDF_C.rowA},...opts});return doc.lastAutoTable.finalY+9}
+function pdfFoot(doc,label){const n=doc.getNumberOfPages(),W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+ for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(...PDF_C.mute);doc.setFont('helvetica','normal');doc.text(label,14,H-8);doc.text(`Página ${i} de ${n}`,W-14,H-8,{align:'right'})}}
+const pdfEur=v=>eur(v).replace(/[\u00a0\u202f]/g,' ');
+async function exportShop(btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';
+ try{const doc=await pdfKit(),m=A.money,I=A.items,cost=i=>num(i.q)*num(i.p),sp=i=>i.spent!=null&&i.spent!==''?num(i.spent):null;
+  const main=I.filter(i=>!i.opt),extra=I.filter(i=>i.opt),spent=I.reduce((a,i)=>a+(sp(i)||0),0);
+  let y=pdfHead(doc,'Lista de la compra',`${pdfTxt(A.event.place||'')}${A.event.place?'  ·  ':''}31 de diciembre`);
+  y=pdfStats(doc,y,[['Cada uno pone',pdfEur(m.per_person)],['Total previsto',pdfEur(m.total)],['Gastado',pdfEur(spent)],['Pendientes',`${main.filter(i=>!i.done).length} de ${main.length}`]]);
+  const cats=[...new Set(main.map(i=>i.cat||'Otros'))];
+  const row=i=>['',pdfTxt(i.name),pdfTxt(i.q),pdfEur(num(i.p)),pdfEur(cost(i)),sp(i)!=null?pdfEur(sp(i)):'',pdfTxt(i.who||'')];
+  const box={0:{cellWidth:9}},chk=(data)=>{if(data.section==='body'&&data.column.index===0){const it=data.row.raw.__i,c=data.cell,s=3.6,x=c.x+(c.width-s)/2,yy=c.y+(c.height-s)/2;
+   doc.setDrawColor(...PDF_C.mute);doc.setLineWidth(.35);doc.rect(x,yy,s,s);if(it&&it.done){doc.setDrawColor(...PDF_C.green);doc.setLineWidth(.7);doc.line(x+.7,yy+1.9,x+1.6,yy+2.9);doc.line(x+1.6,yy+2.9,x+3,yy+.8)}}};
+  const H=['','Qué','Cant.','€/ud','Previsto','Gastado','Quién'],colS={...box,2:{halign:'center',cellWidth:14},3:{halign:'right',cellWidth:18},4:{halign:'right',cellWidth:22,fontStyle:'bold'},5:{halign:'right',cellWidth:20},6:{cellWidth:30}};
+  for(const c of cats){const L=main.filter(i=>(i.cat||'Otros')===c);const tot=L.reduce((a,i)=>a+cost(i),0);
+   y=pdfSection(doc,y,`${pdfTxt(c)}  ·  ${pdfEur(tot)}`);const b=L.map(i=>Object.assign(row(i),{__i:i}));
+   y=pdfTable(doc,y,H,b,{columnStyles:colS,didDrawCell:chk,didParseCell:d=>{if(d.section==='body'&&d.row.raw.__i.done)d.cell.styles.textColor=PDF_C.mute}})}
+  if(extra.length){y=pdfSection(doc,y,'Extras (si sobra dinero)');y=pdfTable(doc,y,H,extra.map(i=>Object.assign(row(i),{__i:i})),{columnStyles:colS,didDrawCell:chk})}
+  const G=A.guests.filter(g=>g.status==='si'),cnt={},said={};G.forEach(g=>{if(!g.soda)return;const k=sodaGroup(g.soda);cnt[k]=(cnt[k]||0)+1;if(/^otro:/i.test(g.soda))(said[k]=said[k]||new Set).add(g.soda.replace(/^otro:\s*/i,''))});
+  const sr=Object.entries(cnt).sort((a,b)=>b[1]-a[1]);
+  if(sr.length){y=pdfSection(doc,y,'Refrescos pedidos');const none=G.filter(g=>!g.soda).length;
+   y=pdfTable(doc,y,['','Refresco','Personas'],sr.map(([k,v])=>Object.assign(['',pdfTxt(k)+(said[k]?`  (${pdfTxt([...said[k]].join(', '))})`:''),String(v)],{__i:null})).concat(none?[Object.assign(['','Sin elegir todavía',String(none)],{__i:null})]:[]),
+    {columnStyles:{0:{cellWidth:9},2:{halign:'center',cellWidth:24,fontStyle:'bold'}},didDrawCell:chk})}
+  pdfFoot(doc,'Lista de la compra · Nochevieja 2026');doc.save('nochevieja-2026-compra.pdf')}
+ catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
+ finally{btn.disabled=false;btn.textContent=t}}
+async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';
+ try{const doc=await pdfKit(),G=[...A.guests].sort((a,b)=>a.name.localeCompare(b.name,'es')),col=id=>(A.collectors.find(c=>c.id===id)||{}).name||'',byId=id=>(A.guests.find(o=>o.id===id)||{}).name||'';
+  const ST=[['si','Vienen'],['quiza','Quizá'],['espera','En lista de espera'],['no','No vienen']],c=k=>G.filter(g=>g.status===k).length,si=G.filter(g=>g.status==='si');
+  let y=pdfHead(doc,'Lista de personas',`${G.length} apuntados en total`);
+  y=pdfStats(doc,y,[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
+  const payTxt=g=>g.paid?'Pagado':g.claimed?'Dice que pagó':'Pendiente';
+  for(const [k,l] of ST){const L=G.filter(g=>g.status===k);if(!L.length)continue;y=pdfSection(doc,y,`${l}  ·  ${L.length}`);
+   y=pdfTable(doc,y,['#','Nombre','Teléfono','Pago','Cómo','Recaudador','Refresco','De parte de'],
+    L.map((g,i)=>[String(i+1),pdfTxt(g.name),pdfTxt(g.phone),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,'')),pdfTxt(byId(g.invited_by_id))]),
+    {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:38},2:{cellWidth:24},3:{cellWidth:22},4:{cellWidth:16}},
+     didParseCell:d=>{if(d.section==='body'&&d.column.index===3){const v=d.cell.raw;d.cell.styles.textColor=v==='Pagado'?PDF_C.green:v==='Pendiente'?PDF_C.red:[176,120,0];d.cell.styles.fontStyle='bold'}}})}
+  pdfFoot(doc,'Lista de personas · Nochevieja 2026 · Contiene teléfonos: no la compartas fuera de la organización');doc.save('nochevieja-2026-personas.pdf')}
+ catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
+ finally{btn.disabled=false;btn.textContent=t}}
+document.addEventListener('click',e=>{const b=e.target.closest('#pdfShop,#pdfPeople');if(!b)return;b.id==='pdfShop'?exportShop(b):exportPeople(b)});
 function loadScript(src){return new Promise((ok,ko)=>{if(window.jspdf)return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>ko(new Error('No se ha podido cargar el generador de PDF. Prueba otra vez.'));document.head.appendChild(s)})}
 function ticketCode(tok){return String(tok||'').replace(/-/g,'').slice(0,6).toUpperCase()}
 // Dibuja la entrada en un canvas de 1800×760 px (se imprime a 180×76 mm)
@@ -880,7 +942,7 @@ function paneGente(){const q=filter.toLowerCase(),pass=(g,skip)=>(!q||(g.name+' 
   <div class="gcount"><span>${active?`Mostrando ${G.length} de ${A.guests.length}`:''}</span>${active?'<button class="ghost" type="button" id="gfClear">Quitar filtros</button>':''}</div>`;
  const sel=(f,label,opts,cur)=>`<label>${label}<select data-f="${f}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(cur??'')===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
  $('pane').innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>Gente (${A.guests.length})</h2>
-  <input type="search" id="q" placeholder="Buscar" value="${esc(filter)}" style="max-width:240px" aria-label="Buscar persona"></div>
+  <div class="row" style="gap:8px"><input type="search" id="q" placeholder="Buscar" value="${esc(filter)}" style="max-width:240px" aria-label="Buscar persona"><button class="btn2 sm" type="button" id="pdfPeople">Exportar PDF</button></div></div>
   <p class="sub">Los cambios se guardan solos al tocar cada campo.</p>${gfil}
   <div class="people">${G.map(g=>`<article class="pcard${g.status==='no'?' out':''}" data-id="${esc(g.id)}">
    <div class="phead"><input type="text" data-f="name" value="${esc(g.name)}" maxlength="60" aria-label="Nombre">
@@ -1040,7 +1102,7 @@ function sodaHtml(){const L=A.event.sodas||[];if(!L.length)return '';const G=A.g
   ${rows.length?`<ul class="sp" style="margin-top:14px">${rows.map(([k,v])=>`<li><div class="sp-h"><span>${esc(k)}${said[k]?` <small>(escrito: ${esc([...said[k]].join(', '))})</small>`:''}</span><span><b>${v}</b> <em>${v===1?'persona':'personas'}</em></span></div><div class="sp-b"><i style="width:${(v/max*100).toFixed(1)}%"></i></div></li>`).join('')}</ul>`:'<p class="msg">Nadie ha elegido todavía.</p>'}</section>`}
 function paneCompra(){const I=A.items,m=A.money;
  $('pane').innerHTML=`${scanHtml()}${sodaHtml()}${spendHtml(I)}<section class="card"><div class="row" style="justify-content:space-between"><h2>Compra y gastos</h2>
-   <div class="row" style="gap:8px"><button class="btn2 sm" type="button" id="selMode">${selItems?'Cancelar selección':'Seleccionar'}</button><label class="btn green sm" style="cursor:pointer">Escanear ticket<input type="file" id="scanFile" accept="image/*" hidden></label></div></div>
+   <div class="row" style="gap:8px"><button class="btn2 sm" type="button" id="pdfShop">Exportar PDF</button><button class="btn2 sm" type="button" id="selMode">${selItems?'Cancelar selección':'Seleccionar'}</button><label class="btn green sm" style="cursor:pointer">Escanear ticket<input type="file" id="scanFile" accept="image/*" hidden></label></div></div>
    ${selItems?`<div class="selbar"><label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="selAll"${I.length&&selItems.size===I.length?' checked':''}> Todas</label><span>${selItems.size} seleccionada${selItems.size===1?'':'s'}</span><button class="btn sm" type="button" id="selDel"${selItems.size?'':' disabled'}>Borrar seleccionadas</button></div>`:''}<p class="sub">«€/ud» es lo previsto y sirve para calcular lo que pone cada uno. Cuando compréis algo, apunta en «Gastado» lo que costó de verdad: así sale el bote disponible. Marca «Extra» para lo que solo se compra si sobra dinero.</p>
   <div class="scroll"><table class="stack items-t"><thead><tr><th>Qué</th><th>Tipo</th><th class="num">Cant.</th><th class="num">€/ud</th><th class="num">Previsto</th><th class="num">Gastado</th><th>Quién</th><th>Comprado</th><th>Extra</th><th></th></tr></thead><tbody>
   ${I.map(i=>`<tr data-id="${esc(i.id)}">
