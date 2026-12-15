@@ -692,7 +692,7 @@ async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.t
   const ST=[['si','Vienen'],['quiza','Quizá'],['espera','En lista de espera'],['no','No vienen']],c=k=>G.filter(g=>g.status===k).length,si=G.filter(g=>g.status==='si');
   let y=pdfHead(doc,'Lista de personas',fd?`${G.length} de ${A.guests.length}  ·  Filtro: ${pdfTxt(fd)}`:`${G.length} apuntados en total`);
   y=pdfStats(doc,y,fd?[['En esta lista',G.length],['Vienen',c('si')],['Pagados',G.filter(g=>g.paid).length],['Pendientes de pago',G.filter(g=>!g.paid).length]]
-   :[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
+   :[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Pendientes de pago',si.filter(g=>!g.paid).length]]);
   const payTxt=g=>g.paid?'Pagado':g.claimed?'Dice que pagó':'Pendiente';
   for(const [k,l] of ST){const L=G.filter(g=>g.status===k);if(!L.length)continue;y=pdfSection(doc,y,`${l}  ·  ${L.length}`);
    const cols=['#','Nombre',...(tel?['Teléfono']:[]),'Pago','Cómo','Recaudador','Refresco'],pi=tel?3:2;
