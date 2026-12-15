@@ -297,6 +297,8 @@ td input[type=text],td input[type=tel],td input[type=number],td select{min-heigh
 .gfil select.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}
 @media(max-width:700px){.gfil{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gacts{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pdftel{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer;white-space:nowrap}
+.pdftel input{width:18px;height:18px;accent-color:var(--gold);margin:0}
 .pdfbtn{display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid #ffc93a88;background:#ffc93a14;color:var(--gold);cursor:pointer;white-space:nowrap}
 .pdfbtn:hover{background:#ffc93a26}.pdfbtn:disabled{opacity:.45;cursor:default}
 .pdfbtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -676,18 +678,19 @@ async function exportShop(btn){btn.disabled=true;const t=btn.textContent;btn.tex
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
  finally{btn.disabled=false;btn.textContent=t}}
 async function exportPeople(btn){btn.disabled=true;const t=btn.textContent;btn.textContent='Generando…';
- try{const doc=await pdfKit(),fd=gfDesc(),G=[...guestsShown()].sort((a,b)=>GF.sort==='new'?String(b.created_at||'').localeCompare(String(a.created_at||'')):a.name.localeCompare(b.name,'es')),col=id=>(A.collectors.find(c=>c.id===id)||{}).name||'',byId=id=>(A.guests.find(o=>o.id===id)||{}).name||'';
+ try{const tel=!$('pdfTel')||$('pdfTel').checked;sess.set('nv_pdftel',tel?'1':'0');const doc=await pdfKit(),fd=gfDesc(),G=[...guestsShown()].sort((a,b)=>GF.sort==='new'?String(b.created_at||'').localeCompare(String(a.created_at||'')):a.name.localeCompare(b.name,'es')),col=id=>(A.collectors.find(c=>c.id===id)||{}).name||'',byId=id=>(A.guests.find(o=>o.id===id)||{}).name||'';
   const ST=[['si','Vienen'],['quiza','Quizá'],['espera','En lista de espera'],['no','No vienen']],c=k=>G.filter(g=>g.status===k).length,si=G.filter(g=>g.status==='si');
   let y=pdfHead(doc,'Lista de personas',fd?`${G.length} de ${A.guests.length}  ·  Filtro: ${pdfTxt(fd)}`:`${G.length} apuntados en total`);
   y=pdfStats(doc,y,fd?[['En esta lista',G.length],['Vienen',c('si')],['Pagados',G.filter(g=>g.paid).length],['Pendientes de pago',G.filter(g=>!g.paid).length]]
    :[['Vienen',`${c('si')}${A.money.capacity?' / '+A.money.capacity:''}`],['Quizá',c('quiza')],['Han pagado',`${si.filter(g=>g.paid).length} / ${si.length}`],['Recaudado',pdfEur(A.money.collected)]]);
   const payTxt=g=>g.paid?'Pagado':g.claimed?'Dice que pagó':'Pendiente';
   for(const [k,l] of ST){const L=G.filter(g=>g.status===k);if(!L.length)continue;y=pdfSection(doc,y,`${l}  ·  ${L.length}`);
-   y=pdfTable(doc,y,['#','Nombre','Teléfono','Pago','Cómo','Recaudador','Refresco'],
-    L.map((g,i)=>[String(i+1),pdfTxt(g.name),pdfTxt(g.phone),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,''))]),
-    {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:44},2:{cellWidth:27},3:{cellWidth:25},4:{cellWidth:18}},
-     didParseCell:d=>{if(d.section==='body'&&d.column.index===3){const v=d.cell.raw;d.cell.styles.textColor=v==='Pagado'?PDF_C.green:v==='Pendiente'?PDF_C.red:[176,120,0];d.cell.styles.fontStyle='bold'}}})}
-  pdfFoot(doc,'Lista de personas · Nochevieja 2026 · Contiene teléfonos: no la compartas fuera de la organización');doc.save(fd?'nochevieja-2026-personas-filtrado.pdf':'nochevieja-2026-personas.pdf')}
+   const cols=['#','Nombre',...(tel?['Teléfono']:[]),'Pago','Cómo','Recaudador','Refresco'],pi=tel?3:2;
+   y=pdfTable(doc,y,cols,
+    L.map((g,i)=>[String(i+1),pdfTxt(g.name),...(tel?[pdfTxt(g.phone)]:[]),payTxt(g),g.pay_method==='efectivo'?'Efectivo':'Bizum',pdfTxt(col(g.collector_id)),pdfTxt((g.soda||'').replace(/^otro:\s*/i,''))]),
+    {styles:{fontSize:8.2,cellPadding:{top:2.2,bottom:2.2,left:2,right:2}},columnStyles:tel?{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:44},2:{cellWidth:27},3:{cellWidth:25},4:{cellWidth:18}}:{0:{cellWidth:8,textColor:PDF_C.mute},1:{fontStyle:'bold',cellWidth:56},2:{cellWidth:28},3:{cellWidth:20}},
+     didParseCell:d=>{if(d.section==='body'&&d.column.index===pi){const v=d.cell.raw;d.cell.styles.textColor=v==='Pagado'?PDF_C.green:v==='Pendiente'?PDF_C.red:[176,120,0];d.cell.styles.fontStyle='bold'}}})}
+  pdfFoot(doc,'Lista de personas · Nochevieja 2026'+(tel?' · Contiene teléfonos: no la compartas fuera de la organización':''));doc.save(`nochevieja-2026-personas${fd?'-filtrado':''}${tel?'':'-sin-telefonos'}.pdf`)}
  catch(e){const mm=$('aMsg');mm.className='msg err';mm.textContent=e.message||'No se ha podido generar el PDF.'}
  finally{btn.disabled=false;btn.textContent=t}}
 document.addEventListener('click',e=>{const b=e.target.closest('#pdfShop,#pdfPeople');if(!b)return;b.id==='pdfShop'?exportShop(b):exportPeople(b)});
@@ -948,6 +951,7 @@ function paneGente(){const q=filter.toLowerCase(),pass=(g,skip)=>(!q||(g.name+' 
  const gfil=`<div class="gfil" role="group" aria-label="Filtrar gente">${GF_GROUPS.map(([k,label,opts])=>`<label>${label}<select data-gf="${k}" class="${k!=='sort'&&GF[k]?'on':''}">${opts.map(([v,l])=>{const n=k==='sort'||!v?'':A.guests.filter(g=>pass(g,k)&&gfTest[k](g,v)).length;
    return `<option value="${v}"${GF[k]===v?' selected':''}>${l}${n!==''?` (${n})`:''}</option>`}).join('')}</select></label>`).join('')}</div>
   <div class="gcount"><span>${active?`Mostrando ${G.length} de ${A.guests.length}`:`${A.guests.length} personas`}</span><div class="gacts">${active?'<button class="ghost" type="button" id="gfClear">Quitar filtros</button>':''}
+   <label class="pdftel"><input type="checkbox" id="pdfTel"${sess.get('nv_pdftel')==='0'?'':' checked'}> Con teléfonos</label>
    <button class="pdfbtn" type="button" id="pdfPeople"${G.length?'':' disabled'}>${ICON_PDF}${active?`Exportar ${G.length===1?'esta persona':`estas ${G.length}`}`:'Exportar PDF'}</button></div></div>`;
  const sel=(f,label,opts,cur)=>`<label>${label}<select data-f="${f}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(cur??'')===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
  $('pane').innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>Gente (${A.guests.length})</h2>
